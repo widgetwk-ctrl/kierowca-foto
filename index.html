@@ -52,8 +52,9 @@ li{cursor:pointer;user-select:none;-webkit-user-select:none;touch-action:manipul
 #lb img{max-width:100%;max-height:78vh;object-fit:contain;border-radius:8px}
 #lb p{color:#fff;margin:0;text-align:center}
 #lb button{border-color:#fff;background:transparent;color:#fff}
-#drv{position:fixed;left:0;right:0;bottom:0;z-index:5;display:flex;flex-wrap:wrap;gap:8px;align-items:baseline;justify-content:center;padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px));background:#b0c2db;color:#2a2226}
-#drv[hidden]{display:none}
+#drv{position:fixed;left:0;right:0;bottom:0;z-index:5;display:flex;flex-wrap:wrap;gap:4px 28px;align-items:baseline;justify-content:center;padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px));background:#b0c2db;color:#2a2226}
+#drv[hidden],#drv div[hidden]{display:none}
+#drv div{display:flex;gap:8px;align-items:baseline}
 #drv b{overflow-wrap:anywhere}
 </style></head>
 <body><div class="wrap">
@@ -88,7 +89,7 @@ li{cursor:pointer;user-select:none;-webkit-user-select:none;touch-action:manipul
   <div class="empty" id="empty">Brak zdjęć. Zrób zdjęcie lub dodaj je z galerii.</div>
 </section>
 </div>
-<footer id="drv" hidden><span>Kierowca:</span><b id="drvName"></b></footer>
+<footer id="drv" hidden><div id="drvK" hidden><span>Kierowca:</span><b id="drvName"></b></div><div id="vehK" hidden><span>Pojazd:</span><b id="vehName"></b></div></footer>
 <div id="lb" hidden role="dialog" aria-label="Podgląd zdjęcia"><img id="lbImg" alt=""><p id="lbCap"></p><button type="button" id="lbClose">Zamknij</button></div>
 <script>
 (function(){
@@ -97,8 +98,8 @@ li{cursor:pointer;user-select:none;-webkit-user-select:none;touch-action:manipul
   var types=(q.get("typy")||q.get("types")||"Dokument CMR,Towar przed załadunkiem,Towar po rozładunku,Uszkodzenie,Plomba")
     .split(",").map(function(s){return s.trim()}).filter(Boolean);
   var uploadUrl=q.get("upload");
-  var driver=(q.get("kierowca")||"").trim();
-  if(driver){document.getElementById("drvName").textContent=driver;document.getElementById("drv").hidden=false}
+  var driver=(q.get("kierowca")||"").trim(), vehicle=(q.get("pojazd")||"").trim();
+  [[driver,"drvK","drvName"],[vehicle,"vehK","vehName"]].forEach(function(a){if(a[0]){document.getElementById(a[2]).textContent=a[0];document.getElementById(a[1]).hidden=false;document.getElementById("drv").hidden=false}});
   var sel=null, photos=[], id=0;
   var $=function(i){return document.getElementById(i)};
 
@@ -162,7 +163,7 @@ li{cursor:pointer;user-select:none;-webkit-user-select:none;touch-action:manipul
     if(!uploadUrl){setTimeout(function(){show("ok","Gotowe: przygotowano "+n+" zdjęć do wysłania. (Brak parametru upload w adresie, więc nic nie wysłano.)");$("send").disabled=false},400);return}
     var fd=new FormData();
     photos.forEach(function(p,i){fd.append("zdjecie_"+(i+1),p.file,p.file.name);fd.append("typ_"+(i+1),p.type)});
-    var ref=q.get("ref");if(ref)fd.append("ref",ref);if(driver)fd.append("kierowca",driver);
+    var ref=q.get("ref");if(ref)fd.append("ref",ref);if(driver)fd.append("kierowca",driver);if(vehicle)fd.append("pojazd",vehicle);
     fetch(uploadUrl,{method:"POST",body:fd}).then(function(r){
       if(!r.ok)throw new Error(r.status);
       reset();show("ok","Przesłano "+n+" zdjęć. Dziękujemy!");
