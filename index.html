@@ -11,9 +11,9 @@
 html{scroll-padding-top:env(safe-area-inset-top,0px)}
 body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.4 "Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif}
 .wrap{max-width:960px;margin:0 auto;padding:0 16px 90px}
-header{display:flex;align-items:center;gap:16px;padding:14px 0}
-header img{height:48px;width:auto;border-radius:6px;display:block}
-header h1{margin:0;font-size:clamp(1.15rem,5vw,1.5rem);font-weight:700}
+header{display:flex;align-items:center;gap:12px;padding:8px 0}
+header img{height:32px;width:auto;border-radius:4px;display:block}
+header h1{margin:0;font-size:clamp(1rem,4.5vw,1.1rem);font-weight:700}
 .bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px}
 button,.btn{font:inherit;font-weight:600;min-height:52px;padding:0 20px;border-radius:10px;border:2px solid var(--brand);background:var(--card);color:var(--brand);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-align:center}
 button.primary,.btn.primary{background:var(--brand);color:var(--brand-ink)}
@@ -94,7 +94,8 @@ li{cursor:pointer;user-select:none;-webkit-user-select:none;touch-action:manipul
 <script>
 (function(){
   // Parametry URL: ?typy=CMR,Uszkodzenie,Towar  &upload=https://adres-serwera  (także w #hash)
-  var q=new URLSearchParams(location.search||location.hash.replace(/^#\??/,""));
+  var hrefQ=location.href.indexOf("?")>-1?location.href.slice(location.href.indexOf("?")+1):location.hash.replace(/^#/,"");
+  var q=new URLSearchParams(hrefQ);
   var types=(q.get("typy")||q.get("types")||"Dokument CMR,Towar przed załadunkiem,Towar po rozładunku,Uszkodzenie,Plomba")
     .split(",").map(function(s){return s.trim()}).filter(Boolean);
   var uploadUrl=q.get("upload");
@@ -158,13 +159,34 @@ li{cursor:pointer;user-select:none;-webkit-user-select:none;touch-action:manipul
     if(!photos.length){quit();return}
     show("err","Zrezygnować i usunąć "+photos.length+" zdjęć?",[["Tak, zrezygnuj",quit,true],["Wróć do zdjęć",function(){$("msg").innerHTML=""}]]);
   };
+  var API="https://pq.laude.pl/tms-int-api/companies/6/integrations/own/service?integrationName=ZdjeciaKierowcy";
+  function fix(v){return(v||"").replace(/ /g,"+")}
+  function toB64(p){
+    return new Promise(function(res,rej){
+      var img=new Image();
+      img.onload=function(){
+        var s=Math.min(1,1920/Math.max(img.width,img.height)),c=document.createElement("canvas");
+        c.width=Math.round(img.width*s);c.height=Math.round(img.height*s);
+        c.getContext("2d").drawImage(img,0,0,c.width,c.height);
+        res(c.toDataURL("image/jpeg",0.82).split(",")[1]);
+      };
+      img.onerror=function(){rej(new Error("img"))};
+      img.src=p.url;
+    });
+  }
   $("send").onclick=function(){
-    var n=photos.length;$("send").disabled=true;show("","Przesyłanie zdjęć…");
-    if(!uploadUrl){setTimeout(function(){show("ok","Gotowe: przygotowano "+n+" zdjęć do wysłania. (Brak parametru upload w adresie, więc nic nie wysłano.)");$("send").disabled=false},400);return}
-    var fd=new FormData();
-    photos.forEach(function(p,i){fd.append("zdjecie_"+(i+1),p.file,p.file.name);fd.append("typ_"+(i+1),p.type)});
-    var ref=q.get("ref");if(ref)fd.append("ref",ref);if(driver)fd.append("kierowca",driver);if(vehicle)fd.append("pojazd",vehicle);
-    fetch(uploadUrl,{method:"POST",body:fd}).then(function(r){
+    var token=fix(q.get("token")),hash=fix(q.get("hash")),plan=(q.get("planid")||"").trim();
+    if(!token||!hash||!plan){show("err","Brak danych zlecenia w adresie strony (planid, hash lub token). Otwórz stronę ponownie z systemu.");return}
+    var n=photos.length,used={};$("send").disabled=true;show("","Przesyłanie zdjęć…");
+    Promise.all(photos.map(function(p){return toB64(p).then(function(b){
+      var base=p.file.name.replace(/\.[^.]*$/,"")||"zdjecie",k=base.toLowerCase();
+      used[k]=(used[k]||0)+1;if(used[k]>1)base+="_"+used[k];
+      return{typ:p.type,nazwa:base+".jpg",image_data:b};
+    })}))
+    .then(function(list){
+      return fetch(API,{method:"POST",headers:{"token-mer":token,"Content-Type":"application/json"},
+        body:JSON.stringify({planid:/^\d+$/.test(plan)?Number(plan):plan,hash:hash,zdjecia:list})});
+    }).then(function(r){
       if(!r.ok)throw new Error(r.status);
       reset();show("ok","Przesłano "+n+" zdjęć. Dziękujemy!");
     }).catch(function(){show("err","Nie udało się przesłać zdjęć. Sprawdź połączenie i spróbuj ponownie.",[["Spróbuj ponownie",function(){$("send").click()},true]]);$("send").disabled=false});
